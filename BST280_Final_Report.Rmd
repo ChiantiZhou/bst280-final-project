@@ -266,43 +266,182 @@ text(-5.23, 0.441, bquote("Spearman" ~ rho == .(round(rho_tf, 3))),
 
 ## Biological follow-up of ARID3A and FAT2
 
-ARID3A is an AT-rich DNA-binding protein [8]. We prioritized it because its rank was stable under balanced sampling. Among its modeled targets, *FAT2* had the largest absolute edge difference in the full cohort (1.655), narrowly ahead of *LINC02188* (1.648). The signed FAT2 edge difference was −1.655, while its RNA log₂ fold change was +1.625. This means the modeled edge weight was higher in luminal A and FAT2 RNA was higher in basal-like. The original balanced sampling evaluated TF ranks, and we did not independently assess the stability of FAT2's individual edge rank.
+We asked whether experimental data supported binding of ARID3A to the promoter of one of its predicted targets. We selected ARID3A, an AT-rich DNA-binding protein [8], because it consistently ranked among the top two TFs across balanced subsamples.
+ its modeled targets, *FAT2* had the largest absolute PANDA edge-weight difference in the full cohort (1.655), narrowly ahead of *LINC02188* (1.648). The signed edge-weight difference for *FAT2* was −1.655, while its RNA log₂ fold change was +1.625. The predicted ARID3A–FAT2 edge weight was therefore higher in luminal A tumors, whereas *FAT2* expression was higher in basal-like tumors. This contrast prompted us to examine the ARID3A–FAT2 association more closely. Balanced sampling assessed TF ranks only, so the stability of the individual *FAT2* edge rank remains unknown.
 
-```{r fat2-target, echo=FALSE, fig.cap="Top four ARID3A targets ranked by absolute PANDA edge-weight difference. Signed values use basal-like minus luminal A."}
+```{r fat2-target, echo=FALSE, fig.cap="Top four ARID3A targets ranked by absolute PANDA edge-weight difference between basal-like and luminal A tumors. Signed differences were calculated as basal-like minus luminal A."}
 knitr::include_graphics(result("ARID3A_top_targets_R.png"))
 ```
 
-We defined the promoter from −750 through +250 relative to the TSS of the minus-strand hg38 MANE Select FAT2 transcript (ENST00000261800.6). We intersected that region with 1,704 called ARID3A peaks from an ENCODE MCF-7 ChIP-seq experiment [9]. The BED custom track is [included](results/FAT2_ARID3A_hg38.bed).
+PANDA predicts regulatory associations from network data. To look for independent evidence of ARID3A binding in a breast cancer model, we examined ARID3A ChIP-seq peaks from an ENCODE experiment in MCF-7 cells [9].
+ focused on the *FAT2* promoter because TF binding near the transcription start site (TSS) can influence transcription. We defined the promoter as the region from 750 bp upstream to 250 bp downstream of the TSS of the minus-strand hg38 MANE Select *FAT2* transcript (ENST00000261800.6). We checked whether any of the 1,704 called ARID3A peaks overlapped this interval. We plotted the peaks at two scales to show their broader genomic distribution and their positions relative to the promoter. The BED custom track is [included](results/FAT2_ARID3A_hg38.bed).
 
 ```{r binding-code, echo=FALSE, results='asis'}
 show_code("browser_track.py", "python")
 show_code("results/plot_FAT2_peak_context.R")
 ```
 
-```{r binding-figure, echo=FALSE, fig.cap="ARID3A peaks in the same MCF-7 experiment at two scales. Red marks indicate called peak positions and have a fixed height. The FAT2 promoter is highlighted in the lower panel."}
+```{r binding-figure, echo=FALSE, fig.cap="ARID3A ChIP-seq peaks in MCF-7 cells at two genomic scales. Red marks show called peak positions. Their uniform height does not indicate signal intensity. The lower panel highlights the FAT2 promoter."}
 knitr::include_graphics(result("FAT2_ChIPseq_peaks_context_R.png"))
 ```
 
-The hg38 BED interval was chr5:151591080–151592081 (zero-based start, exclusive end). **Zero called peaks overlapped the promoter.** The selected experiment supports a statement about the peak calls in this region and cell line. The predicted ARID3A–FAT2 association remains a hypothesis for further investigation.
+The hg38 BED interval was chr5:151591080–151592081 (zero-based start, exclusive end). **No called ARID3A peaks overlapped the defined *FAT2* promoter.** This experiment provided no evidence of direct ARID3A binding within that interval in MCF-7 cells. The result leaves open the possibility of binding under other conditions, regulation through distal elements, or indirect regulation. The predicted ARID3A–FAT2 association remains a hypothesis for further investigation.
 
-# Results and discussion
-**Interpretation of the Large Number of Differentially Expressed Genes.** An unexpectedly large proportion of genes (22,615 of 27,565, approximately 82%) were significantly differentially expressed between luminal A and basal-like tumors. Although the human genome contains approximately 20,000 protein-coding genes, our RNA-seq analysis was not restricted to protein-coding genes and could also capture non-coding RNAs, including long non-coding RNAs and expressed pseudogenes. We applied edgeR’s filterByExpr to remove genes with insufficient expression, but no additional filtering based on gene biotype was performed.
+# Results
 
-The high proportion of significant findings may also reflect the distinct molecular characteristics of the two subtypes, the relatively large sample size, and the absence of a minimum fold-change threshold. Consequently, even small expression differences could reach statistical significance. Future analyses could incorporate effect-size thresholds and examine gene biotype distributions to better assess the biological relevance of these findings.
+## Transcriptomic differences between basal-like and luminal A tumors
 
+A total of 740 primary breast tumors were included in the analysis, comprising 188 basal-like and 552 luminal A tumors. The median age at diagnosis was 54.0 years in the basal-like group and 61.3 years in the luminal A group. Median sequencing depths were comparable between the two groups, at 75.9 million and 73.5 million reads, respectively.
 
+Principal component analysis (PCA) revealed distinct transcriptomic profiles between the two breast cancer subtypes, although partial overlap was observed. Hierarchical clustering identified two major clusters. The first cluster contained 432 luminal A tumors and one basal-like tumor, whereas the second contained 120 luminal A tumors and 187 basal-like tumors. Overall, 99.5% of basal-like tumors were assigned to the second cluster, compared with 21.7% of luminal A tumors.
+
+After excluding the 50 PAM50 classifier genes, separation between the two subtypes remained evident in the PCA plot. The proportion of variance explained by PC1 decreased marginally from 17.34% to 17.25%, representing a difference of only 0.09 percentage points. Thus, substantial subtype-associated variation remained in the transcriptomic data after the exclusion of PAM50 genes.
+
+## Differential gene expression and subtype-specific pathway enrichment
+
+Of the 27,565 genes included in the differential expression analysis, 22,615 (82.0%) were identified as significantly differentially expressed at an FDR threshold of 0.05. Among these genes, 11,280 were upregulated in basal-like tumors and 11,335 were upregulated in luminal A tumors.
+
+Several genes exhibited substantial differences in expression magnitude. FOXC1 was strongly upregulated in basal-like tumors (log₂FC = 3.93), whereas ESR1 (log₂FC = −6.69), FOXA1 (log₂FC = −6.48), and PGR (log₂FC = −6.31) showed higher expression in luminal A tumors. The expression heatmap further demonstrated contrasting expression patterns across the two subtypes.
+
+Gene set enrichment analysis identified significant enrichment in 27 of the 50 Hallmark pathways. Among the pathways enriched in basal-like tumors, E2F targets exhibited the highest normalized enrichment score (NES = 3.59), followed by the G2/M checkpoint (NES = 3.31) and MYC targets V1 (NES = 3.11). Consistent with these pathway-level results, proliferation-associated genes such as CDC20, PLK1, and MKI67 showed higher expression in basal-like tumors.
+
+In contrast, early estrogen response (NES = −2.86) and late estrogen response (NES = −2.13) were enriched in luminal A tumors. The pathway enrichment profiles therefore differed primarily in the direction of proliferation-related and hormone-response-related transcriptional programs.
+
+## Differential transcription factor targeting across breast cancer subtypes
+
+Subtype-specific regulatory networks were constructed using PANDA, comprising 25 transcription factors and 1,500 target genes. Differences in inferred regulatory targeting were quantified using the mean absolute edge-weight difference across target genes.
+
+ARID3A exhibited the largest mean absolute edge-weight difference (0.424), followed by ARID5B (0.402) and ALX1 (0.264). Although ARID3A and ARID5B showed comparable levels of differential targeting, both displayed substantially larger network differences than ALX1.
+
+To assess the sensitivity of transcription factor rankings to unequal sample sizes, PANDA networks were reconstructed using 12 balanced subsamples, each containing 150 tumors per subtype. ARID3A ranked either first or second in all 12 iterations. Spearman correlations between the original and subsampled transcription factor rankings ranged from 0.861 to 0.958.
+
+The 75 ARID3A targets with the largest absolute edge-weight differences accounted for 14.2% of its total absolute edge-weight change. The remaining 85.8% was distributed across the other 1,425 targets, indicating that the overall network difference involved a broad set of predicted regulatory relationships rather than only the highest-ranked targets.
+
+Based on its overall ranking and ranking stability across balanced subsamples, ARID3A was selected for subsequent target-level and pathway-level analyses.
+
+## Comparison between transcriptional expression and inferred regulatory targeting
+
+Among the 14 Hallmark pathways eligible for ARID3A network enrichment analysis, three reached statistical significance: early estrogen response, late estrogen response, and KRAS signaling DN.
+
+A notable difference between the RNA expression and regulatory network enrichment profiles was observed for estrogen-response pathways. Early estrogen response showed a negative enrichment score in the differential expression analysis (NES = −2.86) but a positive enrichment score in the ARID3A targeting analysis (NES = 2.09). A similar pattern was observed for late estrogen response, with an RNA NES of −2.13 and a network NES of 1.77.
+
+| Hallmark pathway | RNA NES | ARID3A targeting NES |
+| --- | --- | --- |
+| Early estrogen response | −2.86 | +2.09 |
+| Late estrogen response | −2.13 | +1.77 |
+
+These results showed that estrogen-response genes were preferentially expressed in luminal A tumors but exhibited stronger inferred ARID3A targeting toward the basal-like direction.
+
+Comparison of the leading-edge gene sets for early estrogen response identified 12 shared genes between the two enrichment analyses, including PGR, GREB1, and CA12.
+
+Among the 75 ARID3A targets with the largest absolute edge-weight differences, 71 (94.7%) were significantly differentially expressed. In comparison, 90.1% of the full set of 1,500 network target genes were significantly differentially expressed, representing a difference of 4.6 percentage points.
+
+Across the 20 transcription factors with available RNA expression statistics, the association between transcription factor log₂ fold change and mean absolute edge-weight difference was weak (Spearman ρ = −0.075). ARID3A itself exhibited a log₂ fold change of −0.375, corresponding to approximately 23% lower RNA abundance in basal-like tumors, despite ranking first in overall differential targeting.
+
+Collectively, the expression-based and network-based analyses exhibited distinct patterns at both the transcription factor and pathway levels.
+
+## Target-level characterization of the ARID3A–FAT2 relationship
+
+Among the 1,500 predicted ARID3A targets, FAT2 exhibited the largest absolute edge-weight difference, with a signed difference of −1.655, followed by LINC02188 (−1.648).
+
+The negative edge-weight difference for FAT2 indicated stronger inferred ARID3A targeting in luminal A tumors. However, differential expression analysis revealed the opposite direction in RNA abundance. FAT2 was significantly upregulated in basal-like tumors, with a log₂ fold change of 1.625 (FDR = 5.49 × 10⁻²¹), corresponding to approximately 3.08-fold higher expression.
+
+| Measurement | FAT2 result | Subtype with higher value |
+| --- | --- | --- |
+| Differential PANDA edge weight | −1.655 | Luminal A |
+| RNA log₂ fold change | +1.625 | Basal-like |
+| RNA fold change | 3.08 | Basal-like |
+| RNA FDR | 5.49 × 10⁻²¹ | — |
+
+To examine experimental evidence for direct ARID3A binding, publicly available ARID3A ChIP-seq data from the MCF-7 breast cancer cell line were compared with the annotated FAT2 promoter region using genomic coordinates.
+
+Of the 1,704 genome-wide called ARID3A ChIP-seq peaks, none overlapped the defined FAT2 promoter region. Therefore, no direct ARID3A promoter-binding evidence was detected for FAT2 in the selected MCF-7 ChIP-seq dataset.
+
+# Discussion
+
+## Molecular differences beyond PAM50 classification
+
+The separation between basal-like and luminal A tumors remained visible after removing the PAM50 genes, suggesting that subtype-associated expression differences extend beyond the original classification gene set. However, removing the PAM50 genes does not completely eliminate the influence of PAM50-based classification. Genes outside the PAM50 panel may be strongly correlated with PAM50 genes because they participate in related biological processes or regulatory programs. Therefore, the remaining separation may partly reflect the same underlying molecular signals used to define the subtypes, rather than entirely independent biological differences.
+
+Another interesting observation was the asymmetric clustering pattern. Almost all basal-like tumors were assigned to the same cluster, whereas 120 luminal A tumors were clustered together with basal-like tumors. One possible explanation is that basal-like tumors have a stronger shared transcriptional signature, while luminal A tumors exhibit greater variation in their expression profiles. However, this pattern could also be influenced by the selected clustering method, the unequal sample sizes, or differences in tumor cellular composition. Since our analysis used bulk RNA-seq data, differences in the proportions of tumor, immune, and stromal cells may also contribute to the observed separation.
+
+Therefore, although the clustering results demonstrate substantial transcriptomic differences between the two subtypes, they should not be interpreted as evidence of biological homogeneity within either subtype.
+
+## Statistical significance versus biological relevance
+
+Approximately 82% of the tested genes were identified as differentially expressed between the two subtypes. While this high proportion indicates widespread transcriptomic differences, it also raises the question of whether statistical significance alone is sufficient to identify biologically important genes.
+
+With 740 tumor samples, the differential expression analysis may have sufficient statistical power to detect relatively small expression differences. Consequently, a gene with a statistically significant adjusted p-value may not necessarily have a meaningful effect on tumor biology. Genes with larger effect sizes, such as FOXC1, ESR1, and PGR, may provide more interpretable evidence of subtype-specific molecular characteristics.
+
+This consideration is particularly important when evaluating the overlap between differentially expressed genes and ARID3A targets. Although 71 of the top 75 ARID3A targets were significantly differentially expressed, the proportion of differentially expressed genes among all 1,500 network targets was already 90.1%. The proportion among the top 75 targets was only moderately higher, at 94.7%.
+
+Therefore, the high overlap alone provides limited evidence that ARID3A preferentially targets differentially expressed genes. Further statistical testing against an appropriate background would be necessary to establish whether this overlap is greater than expected. The magnitude of differential expression and the consistency of regulatory changes may be more informative than statistical significance alone.
+
+## Is ARID3A necessarily the most important transcription factor?
+
+ARID3A showed the largest mean absolute edge-weight difference among the 25 transcription factors in our PANDA network. The balanced subsampling analysis further demonstrated that ARID3A consistently ranked first or second, reducing the concern that its high ranking was driven primarily by the unequal sample sizes.
+
+Nevertheless, several factors should be considered when interpreting this result. First, our ranking metric measures the magnitude of predicted regulatory differences across target genes, regardless of their direction. A transcription factor with many moderate edge-weight changes could therefore receive a higher ranking than a transcription factor with substantial changes in a smaller number of biologically important targets.
+
+Second, ARID5B had a relatively similar mean absolute edge-weight difference to ARID3A. This suggests that selecting ARID3A as the primary candidate was useful for further investigation, but the difference between the two transcription factors may not be sufficient to establish that ARID3A is biologically more important.
+
+Third, although balanced subsampling supports the internal stability of the ranking, all subsamples were drawn from the same patient cohort. The analysis therefore evaluates robustness to sample selection and imbalance rather than reproducibility in an independent population.
+
+Finally, because the network included only 25 transcription factors and 1,500 target genes, the ranking is conditional on the selected network components. Other important regulators may not have been included.
+
+Taken together, our findings support ARID3A as a candidate for further investigation, rather than establishing it as the dominant regulatory driver of subtype differences.
+
+## What does the disagreement between gene expression and regulatory networks tell us?
+
+The opposite enrichment directions of estrogen-response pathways in RNA expression and ARID3A targeting were among the most interesting findings of this study.
+
+At first glance, stronger predicted ARID3A targeting of estrogen-response genes in basal-like tumors appears inconsistent with their higher RNA expression in luminal A tumors. However, the two analyses measure fundamentally different properties. Differential expression measures differences in RNA abundance, whereas PANDA estimates regulatory relationships by integrating gene coexpression, TF–gene motif information, and protein–protein interactions.
+
+One possible biological explanation is that estrogen-response genes operate within different regulatory environments in the two subtypes. Their higher expression in luminal A tumors may be maintained through other transcription factors, while ARID3A-associated regulatory relationships may differ in basal-like tumors. Target gene expression is ultimately influenced by multiple regulators rather than a single transcription factor.
+
+An alternative explanation is that the observed network differences partly arise from differences in gene coexpression structure between the two subtypes. Because gene expression information is itself an input to PANDA, the network results are not fully independent of the differential expression analysis. Changes in coexpression could alter inferred regulatory relationships without necessarily reflecting changes in physical transcription factor binding.
+
+Furthermore, the two enrichment analyses were conducted using different gene universes. The RNA analysis covered a substantially larger set of genes, whereas the network analysis was restricted to 1,500 targets, with only 14 Hallmark pathways eligible for enrichment. Differences in pathway coverage and gene composition may therefore contribute to the observed differences in enrichment direction.
+
+These considerations suggest that the opposite enrichment directions should not automatically be interpreted as evidence of transcriptional repression or compensatory regulation. Instead, they generate a testable hypothesis that estrogen-response genes may be associated with different regulatory architectures in the two breast cancer subtypes.
+
+## Reassessing the ARID3A–FAT2 relationship through experimental evidence
+
+FAT2 was selected for further investigation because it showed the largest absolute difference in predicted ARID3A targeting. However, selecting a gene based on its extreme edge-weight difference introduces another consideration: the highest-ranked edge may be particularly sensitive to estimation variability. Although the transcription factor ranking was stable across balanced subsamples, this does not necessarily establish that the individual ARID3A–FAT2 edge was equally stable.
+
+The opposite directions of FAT2 expression and predicted ARID3A targeting further highlight the difficulty of inferring gene regulation from computational networks. Although this pattern could be consistent with a negative regulatory relationship, PANDA edge weights do not distinguish activation from repression. Other transcription factors, distal regulatory elements, or indirect regulatory mechanisms could also explain FAT2 expression differences.
+
+The absence of an ARID3A ChIP-seq peak overlapping the FAT2 promoter provides an important constraint on our interpretation. Rather than confirming the computational prediction, the available experimental data did not support direct ARID3A binding at this particular promoter in MCF-7 cells.
+
+However, several explanations remain possible. The predicted relationship may represent an indirect regulatory association, ARID3A may interact with a regulatory region outside the selected promoter, or the predicted edge may not correspond to a true physical interaction.
+
+Another important consideration is the difference between the biological systems used in the two analyses. PANDA networks were constructed using RNA-seq data from primary tumors, whereas the ChIP-seq data were obtained from an individual breast cancer cell line. MCF-7 provides a luminal-like experimental model, but it cannot fully represent the molecular heterogeneity of primary luminal A tumors. Moreover, without comparable ChIP-seq data from a basal-like cell model, we cannot directly evaluate whether ARID3A binding differs between the two subtypes.
+
+The lack of experimental support should therefore not be dismissed simply as a limitation of ChIP-seq. It also raises the possibility that the original PANDA prediction may not represent a direct regulatory interaction. This distinction is important because the purpose of experimental validation is not only to confirm computational predictions but also to identify predictions that require revision.
+
+## Overall implications
+
+Our findings demonstrate both the value and the limitations of integrating gene expression and regulatory network analyses. Differential expression and pathway enrichment identified established subtype-associated molecular characteristics, while PANDA highlighted additional candidate regulatory relationships that were not apparent from RNA abundance alone.
+
+However, additional regulatory information does not necessarily imply stronger biological evidence. The ARID3A–FAT2 example illustrates how a highly ranked computational prediction may lack direct experimental support.
+
+The main contribution of this study is therefore not the identification of a confirmed regulatory mechanism, but the generation and critical evaluation of specific regulatory hypotheses that can guide subsequent experimental investigations.
 
 ## Limitations
 
-- The subtype-only expression model accounted for library differences. Age and tumor stage may contribute to the observed associations.
-- The supplied PAM50 file matched the course data, but it did not document the exact release from which its labels were obtained.
-- The PANDA panel covers 25 TFs and 1,500 selected targets. Its rankings and the 14 eligible network Hallmark sets reflect that restricted universe.
-- PANDA weights describe predicted regulatory associations. They cannot determine whether an edge activates or represses a gene. FAT2's narrow lead was observed in the full cohort, and its individual rank stability was not assessed.
-- The binding check used one FAT2 promoter and one MCF-7 experiment. It gives evidence about called occupancy under that assay condition.
+The median age at diagnosis differed by more than seven years between the two subtypes. Although the expression analysis accounted for library differences, the model included subtype as its only clinical predictor. The estimated fold changes therefore describe the two groups as sampled. We cannot tell how much these estimates would change if the groups had similar age and stage distributions. The supplied PAM50 labels also lacked a documented release, which limits our ability to reproduce the exact subtype assignments independently.
+
+The RNA and PANDA analyses both used expression data from the same tumors. This shared input limits how much independent support their agreement provides. For example, 71 of the 75 ARID3A targets with the largest edge changes were differentially expressed. Given that 1,351 of the 1,500 network targets were differentially expressed, a random set of 75 targets from this panel would contain about 68 such genes on average. The observed overlap exceeds that benchmark by only about three genes. This comparison is descriptive because the selection of targets by edge change may itself depend on their expression profiles.
+
+The distinction between TF stability and target stability is particularly important for *FAT2*. ARID3A ranked consistently near the top of the 25 TFs, but the absolute edge differences for *FAT2* and *LINC02188* differed by only 0.007. We did not assess how often their order changed across subsamples. Even a reproducible edge difference would leave the direction of regulation unresolved. The absence of a called peak in one MCF-7 promoter interval weakens the case for direct binding under those conditions, while leaving indirect regulation and a false-positive prediction as possible explanations.
 
 ## Future directions
 
-Repeat the expression comparison with age and stage covariates and assess the effect of missing clinical information. Expand the network reference panel and test the stability of individual edges across subsamples and in an independent cohort. Compare binding datasets across breast cell models and examine other regulatory regions near *FAT2* to evaluate whether ARID3A occupancy is context-specific.
+We would first compare subtype effect estimates before and after adjustment for age and stage using the same tumors with complete clinical data. Comparing the unadjusted estimates in this subset with those in the full cohort would help distinguish the effect of excluding patients with missing data from the effect of covariate adjustment.
+
+To investigate the opposite estrogen-response enrichment directions, we would repeat both analyses using only genes represented in both rankings. The restricted PANDA panel left just 14 Hallmark sets eligible for testing. If the discrepancy diminished on a common gene set, differences in pathway coverage could explain part of the original finding. If it persisted, we would examine which genes drove each enrichment score before proposing a regulatory mechanism.
+
+Finally, we would track the sign and rank of the ARID3A–*FAT2* edge across balanced subsamples and test the same association in an independent cohort. If the sign remained consistent while the top-ranked target varied, we would evaluate several leading targets together. Comparing ARID3A binding at the promoter and nearby regulatory regions across breast cancer models could then clarify whether occupancy varies by cellular context. A separate test of whether *FAT2* expression changes after altering ARID3A activity would address functional regulation, which binding data alone cannot establish.
 
 ## References
 
