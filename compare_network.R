@@ -26,15 +26,38 @@ write.csv(as.data.frame(overlap), out("selected_tf_overlap.csv"), row.names = FA
 
 comparison <- merge(ranks, de[c("symbol", "logFC", "adj.P.Val")], by.x = "tf", by.y = "symbol", all.x = TRUE)
 write.csv(comparison, out("tf_rna_vs_network.csv"), row.names = FALSE)
-png(out("tf_rna_vs_network.png"), 1000, 750, res = 120)
-plot(comparison$logFC, comparison$mean_abs_delta, pch = 19, col = "#437F9080",
-     xlab = "TF RNA log2 fold change (Basal-like minus Luminal A)",
-     ylab = "Mean absolute PANDA edge-weight difference",
-     main = "TF expression and network changes")
-abline(v = 0, col = "grey70")
 s <- comparison[comparison$tf == tf, ]
-points(s$logFC, s$mean_abs_delta, pch = 19, col = "#BD4537", cex = 1.5)
-text(s$logFC, s$mean_abs_delta, tf, pos = 3, col = "#BD4537")
+# Keep the signed target vector d intact for the distribution plot and GSEA.
+tf_plot <- comparison[is.finite(comparison$logFC) &
+                      is.finite(comparison$mean_abs_delta), ]
+rho_tf <- cor(tf_plot$logFC, tf_plot$mean_abs_delta, method = "spearman")
+highlight <- tf_plot$tf == tf
+
+png(out("tf_rna_vs_network.png"), width = 10, height = 7.5,
+    units = "in", res = 300, pointsize = 14)
+par(mar = c(5.1, 4.1, 4.1, 2.1), family = "sans", mgp = c(2.9, 0.95, 0))
+plot(tf_plot$logFC, tf_plot$mean_abs_delta, type = "n",
+     xlim = c(-5.5, 2.9), ylim = c(0.085, 0.465),
+     xaxs = "i", yaxs = "i", xaxt = "n",
+     main = "TF expression and regulatory network changes",
+     xlab = expression("TF RNA log"[2] * " fold change (Basal-like minus Luminal A)"),
+     ylab = "Mean absolute PANDA edge-weight difference")
+axis(1, at = -5:2)
+abline(v = 0, col = "grey73", lwd = 0.85)
+points(tf_plot$logFC, tf_plot$mean_abs_delta, pch = 21,
+       cex = ifelse(highlight, 1.65, 1.12),
+       bg = ifelse(highlight, "#CB4934", "#207BB5B5"),
+       col = ifelse(highlight, "#B83D28", "#176A9A"), lwd = 0.7)
+for (g in unique(c(tf, "ARID5B", "AR"))) {
+  z <- tf_plot[tf_plot$tf == g, ]
+  if (!nrow(z)) next
+  text(z$logFC, z$mean_abs_delta, labels = g,
+       pos = if (g == "AR") 3 else 2, offset = 0.68,
+       font = if (g == tf) 2 else 1,
+       col = if (g == tf) "#BC422E" else "black")
+}
+text(-5.23, 0.441, bquote("Spearman" ~ rho == .(round(rho_tf, 3))),
+     adj = 0, cex = 1.12)
 dev.off()
 
 png(out("selected_tf_edge_distribution.png"), 1050, 600, res = 120)
