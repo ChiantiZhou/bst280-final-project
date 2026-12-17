@@ -256,10 +256,11 @@ knitr::include_graphics(result("FAT2_ChIPseq_peaks_context_R.png"))
 The hg38 BED interval was chr5:151591080–151592081 (zero-based start, exclusive end). **Zero called peaks overlapped the promoter.** The selected experiment supports a statement about the peak calls in this region and cell line. The predicted ARID3A–FAT2 association remains a hypothesis for further investigation.
 
 # Results and discussion
+**Interpretation of the Large Number of Differentially Expressed Genes.** An unexpectedly large proportion of genes (22,615 of 27,565, approximately 82%) were significantly differentially expressed between luminal A and basal-like tumors. Although the human genome contains approximately 20,000 protein-coding genes, our RNA-seq analysis was not restricted to protein-coding genes and could also capture non-coding RNAs, including long non-coding RNAs and expressed pseudogenes. We applied edgeR’s filterByExpr to remove genes with insufficient expression, but no additional filtering based on gene biotype was performed.
 
-**Expression differences extended beyond PAM50.** The main separation remained after excluding the classifier genes, while the clustering showed a substantial subset of luminal A tumors grouped with basal-like tumors. Differential expression and Hallmark GSEA indicated higher cell-cycle-related expression in basal-like and higher estrogen-response expression in luminal A.
+The high proportion of significant findings may also reflect the distinct molecular characteristics of the two subtypes, the relatively large sample size, and the absence of a minimum fold-change threshold. Consequently, even small expression differences could reach statistical significance. Future analyses could incorporate effect-size thresholds and examine gene biotype distributions to better assess the biological relevance of these findings.
 
-**RNA expression and predicted targeting provided different views of the same pathways.** ARID3A had the largest average network change in the tested panel and ranked consistently across balanced draws. Estrogen-response pathways had opposite enrichment directions across RNA and ARID3A edge rankings. The analysis identifies model-based differences in targeting alongside measured RNA differences. The FAT2 follow-up illustrates the evidence needed to connect these results to a specific binding mechanism.
+
 
 ## Limitations
 
