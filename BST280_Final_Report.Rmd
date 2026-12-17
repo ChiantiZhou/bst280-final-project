@@ -1,0 +1,276 @@
+---
+title: "Gene regulation in luminal A and basal-like breast cancer"
+subtitle: "BST 280 · Fall 2026 · Group final project"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    code_folding: show
+    self_contained: true
+params:
+  recompute: false
+  python: "python"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "90%")
+result <- function(file) file.path("results", file)
+read_result <- function(file) read.csv(result(file), check.names = FALSE)
+# Show the original analysis code beside its corresponding results.
+show_code <- function(file, language = "r", from = 1L, to = Inf) {
+  lines <- readLines(file, warn = FALSE, encoding = "UTF-8")
+  cat("\n\n```", language, "\n",
+      paste(lines[seq.int(from, min(to, length(lines)))], collapse = "\n"),
+      "\n```\n\n", sep = "")
+}
+# Run each stage in its own process so that scripts use the same interface
+# as the original analysis and do not alter the knitting environment.
+run_stage <- function(executable, args) {
+  status <- system2(executable, shQuote(args))
+  if (!identical(status, 0L)) stop("Stage failed: ", paste(args, collapse = " "))
+}
+rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+```
+
+# Introduction
+
+Molecular subtypes describe broad patterns of breast tumor gene expression. Luminal A and basal-like tumors have distinct expression profiles in TCGA, but tumor-to-tumor variation remains within those labels [1]. Because PAM50 classification uses a defined gene panel [2], we asked whether differences remained visible after excluding the 50 classifier genes.
+
+Our research questions were how closely unsupervised expression groups agree with PAM50 labels, which genes and pathways distinguish the groups, and whether predicted transcription factor targeting provides a different view from RNA abundance. We followed up on one transcription factor and one model-predicted target with public binding data.
+
+# Methods and analysis outputs
+
+This report displays saved outputs from the completed analysis. Knit the Rmd with the default settings to view all results. To rerun the full workflow, knit with `params = list(recompute = TRUE, python = "python")`. Full reruns require R with **edgeR**, **limma**, **fgsea**, and Python with **NumPy**, **pandas**, and **SciPy**. Rendering requires **rmarkdown**, **knitr**, and Pandoc. The included scripts and inputs use paths relative to the Rmd directory. The R package versions used for the original analysis were edgeR 4.8.2, limma 3.66.0 and fgsea 1.36.2.
+
+## Cohort and clinical characteristics
+
+We matched course sample UUIDs to the provided two-subtype PAM50 table, verified patient IDs, and retained one primary tumor per patient. Substages were collapsed to stages I–IV. Stage X and unreported entries were counted as unknown. We summarized STAR input reads because differences in library depth can affect RNA quantification.
+
+```{r run-expression, include=FALSE}
+if (params$recompute) {
+  run_stage(rscript, c("expression.R", "tcga_brca.rds"))
+  run_stage(rscript, "heatmap_all.R")
+}
+```
+
+```{r cohort-code, echo=FALSE, results='asis'}
+show_code("expression.R", to = 51L)
+```
+
+```{r cohort-table}
+clinical <- read_result("clinical_summary.csv")
+clinical_display <- data.frame(
+  Subtype = c("Luminal A", "Basal-like"),
+  Tumors = clinical$n,
+  `Age, median (years)` = round(clinical$age_median, 1),
+  `Missing age` = clinical$missing_age,
+  `Stage I / II / III / IV` = with(clinical, paste(stage_I, stage_II, stage_III, stage_IV, sep = " / ")),
+  `Unknown stage` = clinical$unknown_stage,
+  `Median reads (millions)` = round(clinical$reads_median / 1e6, 1),
+  `Missing reads` = clinical$missing_reads,
+  check.names = FALSE
+)
+knitr::kable(clinical_display, caption = "Clinical and sequencing characteristics by PAM50 subtype.")
+```
+
+All 740 entries in the label file matched a distinct primary tumor among the 1,088 course samples. The remaining 348 course samples were outside the supplied two-subtype table. Luminal A contributed 552 tumors and basal-like contributed 188. Median diagnosis age was 61.3 versus 54.0 years. Basal-like had a slightly higher median read depth, with substantial overlap in the middle half of the distributions.
+
+```{r depth, echo=FALSE, fig.cap="STAR input reads by subtype. Each dot represents a tumor. Boxes show medians and interquartile ranges."}
+knitr::include_graphics(result("read_depth.png"))
+```
+
+## Unsupervised expression analysis and PAM50 sensitivity check
+
+We used course log-TPM values and selected genes with at least one estimated count per million in at least 20 tumors. This filter does not use subtype labels. PCA centers expression by gene. Ward hierarchical clustering uses Euclidean distances in the same expression space. We repeated PCA after removing 50 classifier features, matching current and historical gene symbols where needed.
+
+```{r pca-code, echo=FALSE, results='asis'}
+show_code("expression.R", from = 52L, to = 101L)
+```
+
+```{r pca-figures, echo=FALSE, out.width="49%", fig.show='hold', fig.cap="Expression PCA before (left) and after (right) removing PAM50 genes. Each dot represents one tumor. Colors show known subtypes."}
+knitr::include_graphics(result(c("pca_expression.png", "pca_without_pam50.png")))
+```
+
+```{r clustering}
+cl <- read_result("cluster_subtype.csv")
+knitr::kable(xtabs(Freq ~ cluster + group, data = cl),
+             caption = "PAM50 labels within the two expression clusters.")
+```
+
+```{r dendrogram, echo=FALSE, fig.cap="Ward dendrogram for all 740 tumors. Colored marks identify PAM50 subtypes."}
+knitr::include_graphics(result("sample_clustering.png"))
+```
+
+One cluster contained 432 luminal A tumors and one basal-like tumor. The other contained 120 luminal A and 187 basal-like tumors. Subtype structure therefore coexisted with substantial within-subtype variation. After PAM50 removal, the main visual separation persisted. PC1 explained 17.34% before removal and 17.25% afterward. The visual comparison and variance proportions describe this cohort.
+
+## Differential expression and Hallmark enrichment
+
+The recount3 `raw_counts` assay contains base-pair coverage. We divided by sample-specific mean mapped read length and rounded to estimate read-scale counts [3]. We used edgeR's `filterByExpr`, TMM normalization, and limma-voom precision weights [4]. The contrast throughout the project was **basal-like minus luminal A**. We controlled the Benjamini–Hochberg false discovery rate (FDR) at 5%.
+
+```{r de-code, echo=FALSE, results='asis'}
+show_code("expression.R", from = 102L, to = 140L)
+```
+
+```{r de-summary}
+de <- read_result("differential_expression.csv")
+pass <- de$adj.P.Val < 0.05
+knitr::kable(data.frame(
+  Tested = nrow(de), `FDR < 0.05` = sum(pass),
+  `Higher in basal-like` = sum(pass & de$logFC > 0),
+  `Higher in luminal A` = sum(pass & de$logFC < 0),
+  check.names = FALSE
+), caption = "Differential expression results.")
+```
+
+The 22,615 FDR-selected genes yielded PC1 and PC2 variance proportions of 17.11% and 7.38%. Group labels contributed to gene selection, so the selected-gene PCA and heatmap describe the detected contrast. For the full heatmap, we standardized expression per gene, clustered genes in a 12-PC representation using 60 blocks, and averaged adjacent ordered rows into 1,000 display bands. Samples were clustered using all selected gene rows.
+
+```{r de-pca, echo=FALSE, fig.cap="PCA of genes selected at FDR < 0.05. Each point is a tumor."}
+knitr::include_graphics(result("pca_fdr_05.png"))
+```
+
+```{r heatmap-code, echo=FALSE, results='asis'}
+show_code("heatmap_all.R")
+```
+
+```{r heatmap, echo=FALSE, fig.cap="Clustered heatmap of all 22,615 significant gene rows. Columns are tumors. The subtype strip uses red for basal-like and blue for luminal A. Red within the heatmap indicates relatively higher expression for a gene, and blue indicates relatively lower expression."}
+knitr::include_graphics(result("heatmap_all_fdr_05.png"))
+```
+
+For gene set enrichment analysis, we ranked genes by signed moderated t-statistic and used the 50 human Hallmark sets [5]. For duplicate gene symbols, we kept the most significant tested entry. A positive normalized enrichment score (NES) indicates enrichment near the basal-like end of the expression ranking.
+
+```{r expression-gsea-code, echo=FALSE, results='asis'}
+show_code("expression.R", from = 141L)
+```
+
+```{r expression-gsea}
+gsea <- read_result("hallmark_expression.csv")
+chosen_pathways <- paste0("HALLMARK_", c("E2F_TARGETS", "G2M_CHECKPOINT",
+                                       "ESTROGEN_RESPONSE_EARLY", "ESTROGEN_RESPONSE_LATE"))
+ge <- gsea[match(chosen_pathways, gsea$pathway), ]
+knitr::kable(data.frame(Pathway = sub("HALLMARK_", "", ge$pathway),
+                        NES = round(ge$NES, 2), FDR = format(ge$padj, digits = 3, scientific = TRUE)),
+             caption = "Selected expression enrichment results. The E2F p-value reached the reporting floor.")
+```
+
+Of the 50 Hallmark sets, 27 met FDR < 5%. E2F targets and G2/M checkpoint were enriched toward higher basal-like expression, while early and late estrogen response were enriched toward higher luminal A expression. These results describe RNA expression programs.
+
+## PANDA networks and robustness to balanced sampling
+
+PANDA combines expression-derived gene coexpression, a motif-based TF–gene prior, and a TF–TF protein interaction prior [6]. We used the same human reference subsets from the TCGA workflow [7] in both groups. From prior-matched expression genes we selected the 1,500 with highest pooled variance, without ranking the genes by the subtype contrast. The priors covered 25 transcription factors. The CPU implementation used learning rate 0.1 and a convergence threshold of 0.001.
+
+We subtracted luminal A edge weights from basal-like weights and ranked TFs by mean absolute edge difference across targets. We also rebuilt both networks in 12 balanced draws of 150 samples per subtype, without replacement within a draw, using seed 280.
+
+```{r run-panda, include=FALSE}
+if (params$recompute) {
+  run_stage(rscript, "network_inputs.R")
+  run_stage(params$python, "networks.py")
+  run_stage(rscript, c("compare_network.R", "ARID3A"))
+  run_stage(params$python, "browser_track.py")
+  old_dir <- getwd()
+  tryCatch({
+    setwd("results")
+    for (script in c("plot_panda_tf_mean_change.R", "plot_ARID3A_top_targets.R",
+                     "plot_FAT2_peak_context.R")) run_stage(rscript, script)
+  }, finally = setwd(old_dir))
+}
+```
+
+```{r panda-code, echo=FALSE, results='asis'}
+show_code("network_inputs.R")
+show_code("networks.py", "python")
+```
+
+```{r panda-rank, echo=FALSE, fig.cap="Full-cohort ranking by mean absolute PANDA edge-weight difference. ARID3A is highlighted."}
+knitr::include_graphics(result("panda_tf_mean_change_R.png"))
+```
+
+```{r panda-stability, echo=FALSE, fig.cap="TF ranks across 12 balanced draws. Dots show full-cohort ranks."}
+knitr::include_graphics(result("panda_rank_stability.png"))
+```
+
+```{r edge-distribution, echo=FALSE, fig.cap="Signed ARID3A edge differences and cumulative contributions of edges ranked by absolute change."}
+knitr::include_graphics(result("selected_tf_edge_distribution.png"))
+```
+
+ARID3A ranked first in the panel (mean absolute difference 0.424) and ranked first or second in every balanced draw. Overall Spearman agreement between full and balanced ranks ranged from 0.861 to 0.958. The 75 largest ARID3A edge changes accounted for 14.2% of its total absolute change, indicating that many targets contributed to the score.
+
+## Comparing expression with predicted targeting
+
+We ranked the 1,500 targets by the signed ARID3A edge-weight difference and ran Hallmark GSEA. Fourteen sets had enough matched genes for testing. We intersected significant RNA results with the 75 targets in the top 5% of absolute edge differences and compared each TF's signed RNA fold change with its average absolute edge difference.
+
+```{r integration-code, echo=FALSE, results='asis'}
+show_code("compare_network.R")
+```
+
+```{r network-gsea}
+compare <- read_result("hallmark_comparison.csv")
+shared <- subset(compare, padj_RNA < .05 & padj_network < .05)
+knitr::kable(data.frame(
+  Pathway = sub("HALLMARK_", "", shared$pathway),
+  `RNA NES` = round(shared$NES_RNA, 2), `PANDA NES` = round(shared$NES_network, 2),
+  `RNA FDR` = format(shared$padj_RNA, digits = 3, scientific = TRUE),
+  `PANDA FDR` = format(shared$padj_network, digits = 3, scientific = TRUE),
+  check.names = FALSE
+), caption = "Hallmark pathways significant in both analyses.")
+```
+
+Three pathways passed network FDR < 5%. The early and late estrogen response sets passed in both analyses, with opposite enrichment directions. Early estrogen response shared 12 leading-edge genes, including *PGR*, *GREB1*, and *CA12*. Late estrogen response shared nine. Their RNA expression favored luminal A, while the predicted ARID3A edge differences for these sets favored basal-like. The two NES columns summarize different ranks and different gene universes. The contrast in signs compares directions within each analysis.
+
+Among the 75 large-change targets, 71 (94.7%) passed RNA FDR < 5%. Across the whole network panel, 1,351 of 1,500 (90.1%) passed the same threshold. The high background rate makes substantial overlap expected. Among 20 TFs with expression statistics, the association between signed log₂ fold change and mean absolute network shift was weak (Spearman ρ = −0.075). ARID3A had the largest network score, with approximately 23% lower model-estimated RNA expression in basal-like tumors (log₂ fold change −0.375).
+
+```{r tf-vs-network, echo=FALSE, fig.cap="Signed TF RNA log₂ fold change versus mean absolute edge-weight difference. ARID3A is highlighted."}
+knitr::include_graphics(result("tf_rna_vs_network.png"))
+```
+
+## Biological follow-up of ARID3A and FAT2
+
+ARID3A is an AT-rich DNA-binding protein [8]. We prioritized it because its rank was stable under balanced sampling. Among its modeled targets, *FAT2* had the largest absolute edge difference in the full cohort (1.655), narrowly ahead of *LINC02188* (1.648). The signed FAT2 edge difference was −1.655, while its RNA log₂ fold change was +1.625. This means the modeled edge weight was higher in luminal A and FAT2 RNA was higher in basal-like. The original balanced sampling evaluated TF ranks, and we did not independently assess the stability of FAT2's individual edge rank.
+
+```{r fat2-target, echo=FALSE, fig.cap="Top four ARID3A targets ranked by absolute PANDA edge-weight difference. Signed values use basal-like minus luminal A."}
+knitr::include_graphics(result("ARID3A_top_targets_R.png"))
+```
+
+We defined the promoter from −750 through +250 relative to the TSS of the minus-strand hg38 MANE Select FAT2 transcript (ENST00000261800.6). We intersected that region with 1,704 called ARID3A peaks from an ENCODE MCF-7 ChIP-seq experiment [9]. The BED custom track is [included](results/FAT2_ARID3A_hg38.bed).
+
+```{r binding-code, echo=FALSE, results='asis'}
+show_code("browser_track.py", "python")
+show_code("results/plot_FAT2_peak_context.R")
+```
+
+```{r binding-figure, echo=FALSE, fig.cap="ARID3A peaks in the same MCF-7 experiment at two scales. Red marks indicate called peak positions and have a fixed height. The FAT2 promoter is highlighted in the lower panel."}
+knitr::include_graphics(result("FAT2_ChIPseq_peaks_context_R.png"))
+```
+
+The hg38 BED interval was chr5:151591080–151592081 (zero-based start, exclusive end). **Zero called peaks overlapped the promoter.** The selected experiment supports a statement about the peak calls in this region and cell line. The predicted ARID3A–FAT2 association remains a hypothesis for further investigation.
+
+# Results and discussion
+
+**Expression differences extended beyond PAM50.** The main separation remained after excluding the classifier genes, while the clustering showed a substantial subset of luminal A tumors grouped with basal-like tumors. Differential expression and Hallmark GSEA indicated higher cell-cycle-related expression in basal-like and higher estrogen-response expression in luminal A.
+
+**RNA expression and predicted targeting provided different views of the same pathways.** ARID3A had the largest average network change in the tested panel and ranked consistently across balanced draws. Estrogen-response pathways had opposite enrichment directions across RNA and ARID3A edge rankings. The analysis identifies model-based differences in targeting alongside measured RNA differences. The FAT2 follow-up illustrates the evidence needed to connect these results to a specific binding mechanism.
+
+## Limitations
+
+- The subtype-only expression model accounted for library differences. Age and tumor stage may contribute to the observed associations.
+- The supplied PAM50 file matched the course data, but it did not document the exact release from which its labels were obtained.
+- The PANDA panel covers 25 TFs and 1,500 selected targets. Its rankings and the 14 eligible network Hallmark sets reflect that restricted universe.
+- PANDA weights describe predicted regulatory associations. They cannot determine whether an edge activates or represses a gene. FAT2's narrow lead was observed in the full cohort, and its individual rank stability was not assessed.
+- The binding check used one FAT2 promoter and one MCF-7 experiment. It gives evidence about called occupancy under that assay condition.
+
+## Future directions
+
+Repeat the expression comparison with age and stage covariates and assess the effect of missing clinical information. Expand the network reference panel and test the stability of individual edges across subsamples and in an independent cohort. Compare binding datasets across breast cell models and examine other regulatory regions near *FAT2* to evaluate whether ARID3A occupancy is context-specific.
+
+## References
+
+1. Cancer Genome Atlas Network. Comprehensive molecular portraits of human breast tumours. *Nature* (2012). [doi:10.1038/nature11412](https://doi.org/10.1038/nature11412).
+2. Parker et al. Supervised risk predictor of breast cancer based on intrinsic subtypes. *J Clin Oncol* (2009). [doi:10.1200/JCO.2008.18.1370](https://doi.org/10.1200/JCO.2008.18.1370).
+3. recount3 documentation. [compute_read_counts](https://research.libd.org/recount3/reference/compute_read_counts.html).
+4. Law et al. Voom: precision weights unlock linear model analysis tools for RNA-seq read counts. *Genome Biology* (2014). [doi:10.1186/gb-2014-15-2-r29](https://doi.org/10.1186/gb-2014-15-2-r29).
+5. Liberzon et al. The Molecular Signatures Database hallmark gene set collection. *Cell Systems* (2015). [doi:10.1016/j.cels.2015.12.004](https://doi.org/10.1016/j.cels.2015.12.004). [Hallmark 2025.1.Hs GMT](https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2025.1.Hs/h.all.v2025.1.Hs.symbols.gmt).
+6. Glass et al. Passing messages between biological networks to refine predicted interactions. *PLOS ONE* (2013). [doi:10.1371/journal.pone.0064832](https://doi.org/10.1371/journal.pone.0064832).
+7. Quackenbush Lab. [TCGA workflow reference subsets](https://github.com/QuackenbushLab/tcga-data-nf/tree/main/testdata/other). [netZooPy CPU implementation](https://github.com/netZoo/netZooPy).
+8. NCBI Gene. [ARID3A, Gene ID 1820](https://www.ncbi.nlm.nih.gov/gene/1820).
+9. ENCODE. [ARID3A ChIP-seq in MCF-7, ENCSR231ENE](https://www.encodeproject.org/experiments/ENCSR231ENE/). [Peak file ENCFF618NVV](https://www.encodeproject.org/files/ENCFF618NVV/).
