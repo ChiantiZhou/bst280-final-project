@@ -158,9 +158,9 @@ Of the 50 Hallmark sets, 27 met FDR < 5%. E2F targets and G2/M checkpoint were e
 
 ## PANDA networks and robustness to balanced sampling
 
-PANDA combines expression-derived gene coexpression, a motif-based TF–gene prior, and a TF–TF protein interaction prior [6]. We used the same human reference subsets from the TCGA workflow [7] in both groups. From prior-matched expression genes we selected the 1,500 with highest pooled variance, without ranking the genes by the subtype contrast. The priors covered 25 transcription factors. The CPU implementation used learning rate 0.1 and a convergence threshold of 0.001.
+To explore how transcriptional regulation differs between luminal A and basal-like tumors, we constructed a PANDA network for each subtype [6]. PANDA combines gene coexpression with information about potential TF binding sites and protein–protein interactions. We used the same reference data from the TCGA workflow [7] for both subtypes and selected the 1,500 genes with the greatest variation in expression across all tumors among those covered by the motif prior. Each network included 25 transcription factors (TFs) and 1,500 target genes.
 
-We subtracted luminal A edge weights from basal-like weights and ranked TFs by mean absolute edge difference across targets. We also rebuilt both networks in 12 balanced draws of 150 samples per subtype, without replacement within a draw, using seed 280.
+For each TF, we calculated the difference in edge weights between basal-like and luminal A tumors and averaged the absolute differences across all targets. ARID3A showed the largest overall change, with a mean absolute difference of 0.424.
 
 ```{r run-panda, include=FALSE}
 if (params$recompute) {
@@ -186,15 +186,25 @@ show_code("networks.py", "python")
 knitr::include_graphics(result("panda_tf_mean_change_R.png"))
 ```
 
+### Robustness to balanced sampling
+
+Our cohort contained nearly three times as many luminal A tumors (552) as basal-like tumors (188). Since sample size can affect how precisely gene coexpression is estimated, we wanted to determine whether this imbalance influenced our TF rankings.
+
+We randomly selected 150 tumors from each subtype and rebuilt both networks. We repeated this process 12 times and compared the resulting TF rankings with those from the full cohort. The rankings remained consistent across subsamples, with Spearman correlations ranging from 0.861 to 0.958. ARID3A ranked first in nine of the 12 subsamples and second in the other three.
+
 ```{r panda-stability, echo=FALSE, fig.cap="TF ranks across 12 balanced draws. Dots show full-cohort ranks."}
 knitr::include_graphics(result("panda_rank_stability.png"))
 ```
+
+### Distribution of ARID3A edge-weight differences
+
+We next examined whether a small number of target genes accounted for most of the observed changes in ARID3A targeting. We were also interested in whether ARID3A consistently showed higher edge weights in one subtype or whether the direction varied across targets.
 
 ```{r edge-distribution, echo=FALSE, fig.cap="Signed ARID3A edge differences and cumulative contributions of edges ranked by absolute change."}
 knitr::include_graphics(result("selected_tf_edge_distribution.png"))
 ```
 
-ARID3A ranked first in the panel (mean absolute difference 0.424) and ranked first or second in every balanced draw. Overall Spearman agreement between full and balanced ranks ranged from 0.861 to 0.958. The 75 largest ARID3A edge changes accounted for 14.2% of its total absolute change, indicating that many targets contributed to the score.
+Of the 1,500 targets, 56.8% had higher predicted edge weights in luminal A tumors and 43.2% in basal-like tumors. The 75 targets with the largest changes accounted for only 14.2% of the total absolute difference. Together, these results suggest that changes in ARID3A targeting extended across many genes, with the direction of change varying from one target to another.
 
 ## Comparing expression with predicted targeting
 
