@@ -1,0 +1,2 @@
+target,factor,assembly,transcript,strand,tss_1_based,chrom,start_0_based,end_exclusive,assay,cell_line,peak_file,peak_output_type,genomewide_peaks,promoter_peak_count,status,overlaps,within_10kb
+FAT2,ARID3A,hg38,ENST00000261800.6,-,151591331,chr5,151591080,151592081,ENCSR231ENE,MCF-7,ENCFF618NVV,optimal IDR thresholded peaks,1704,0,"assay available, no called promoter peak",,

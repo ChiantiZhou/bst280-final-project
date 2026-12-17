@@ -1,0 +1,32 @@
+e <- read.csv("FAT2_binding_evidence.csv")
+stopifnot(e$promoter_peak_count == 0, is.na(e$within_10kb) || e$within_10kb == "")
+lo <- e$start_0_based + 1
+hi <- e$end_exclusive
+tss <- e$tss_1_based
+lim <- c(lo - 500, hi + 500)
+png("FAT2_promoter_ChIPseq.png", 1600, 900, res = 160, bg = "white")
+par(mar = c(0,0,0,0), family = "sans")
+plot.new()
+plot.window(xlim=lim, ylim=c(0,10), xaxs="i", yaxs="i")
+mid <- mean(lim)
+ink <- "#142C40"
+blue <- "#156B80"
+label <- function(x,y,s,cex=1,col=ink,font=1,adj=.5) text(x,y,s,cex=cex,col=col,font=font,adj=adj)
+label(mid,9.18,"ARID3A binding check at the FAT2 promoter",1.55,font=2)
+label(mid,8.42,"MCF-7 breast cancer cells   |   hg38 chromosome 5",1.07)
+rect(lo,2.4,hi,7.15,col="#EDF5F7",border=NA)
+label(lim[1]+65,7.5,"FAT2 promoter interval",1.02,font=2,adj=0)
+segments(lim[1]+65,6.15,lim[2]-65,6.15,col="#9BB0BC",lwd=2)
+rect(lo,5.8,hi,6.5,col=blue,border=NA)
+label(mid,6.15,"FAT2 promoter",1.12,"white",2)
+segments(tss,5.8,tss,5.14,col=blue,lwd=2)
+label(tss,4.88,"TSS",.87)
+label(lim[1]+65,4.1,"ARID3A ChIP-seq called peaks",1.02,font=2,adj=0)
+segments(lim[1]+65,3.05,lim[2]-65,3.05,col="#9BB0BC",lwd=2)
+label(mid,3.53,"0 peaks overlap the promoter",1.24,blue,2)
+segments(c(lo,hi),2.35,c(lo,hi),2.11,col="#597380",lwd=2)
+pos <- format(c(lo,hi),big.mark=",",scientific=FALSE,trim=TRUE)
+label(c(lo,hi),1.84,pos,.87)
+label(mid,1.19,"Genomic position (1-based)",.91)
+label(mid,.48,paste("Peak file",e$peak_file,"  |   ENCODE",e$assay),.82,"#456071")
+dev.off()
