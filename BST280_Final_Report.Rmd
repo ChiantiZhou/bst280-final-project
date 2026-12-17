@@ -230,8 +230,38 @@ Three pathways passed network FDR < 5%. The early and late estrogen response set
 
 Among the 75 large-change targets, 71 (94.7%) passed RNA FDR < 5%. Across the whole network panel, 1,351 of 1,500 (90.1%) passed the same threshold. The high background rate makes substantial overlap expected. Among 20 TFs with expression statistics, the association between signed log₂ fold change and mean absolute network shift was weak (Spearman ρ = −0.075). ARID3A had the largest network score, with approximately 23% lower model-estimated RNA expression in basal-like tumors (log₂ fold change −0.375).
 
-```{r tf-vs-network, echo=FALSE, fig.cap="Signed TF RNA log₂ fold change versus mean absolute edge-weight difference. ARID3A is highlighted."}
-knitr::include_graphics(result("tf_rna_vs_network.png"))
+```{r tf-vs-network, echo=FALSE, fig.width=10, fig.height=7.5, dpi=300, fig.retina=1, dev='png', dev.args=list(pointsize=14), fig.cap="Each point represents one transcription factor with both RNA and network results. Red highlights ARID3A. The vertical line marks equal RNA expression in the two subtypes."}
+# Draw directly from the saved results so the default knit uses the slide figure.
+tf_plot <- read_result("tf_rna_vs_network.csv")
+tf_plot <- subset(tf_plot, is.finite(logFC) & is.finite(mean_abs_delta))
+rho_tf <- with(tf_plot, cor(logFC, mean_abs_delta, method = "spearman"))
+highlight <- tf_plot$tf == "ARID3A"
+
+par(mar = c(5.1, 4.1, 4.1, 2.1), family = "sans",
+    mgp = c(2.9, 0.95, 0))
+plot(tf_plot$logFC, tf_plot$mean_abs_delta, type = "n",
+     xlim = range(-5.5, 2.9, tf_plot$logFC),
+     ylim = range(0.085, 0.465, tf_plot$mean_abs_delta),
+     xaxs = "i", yaxs = "i", xaxt = "n",
+     main = "TF expression and regulatory network changes",
+     xlab = expression("TF RNA log"[2] * " fold change (Basal-like minus Luminal A)"),
+     ylab = "Mean absolute PANDA edge-weight difference")
+axis(1, at = -5:2)
+abline(v = 0, col = "grey73", lwd = 0.85)
+points(tf_plot$logFC, tf_plot$mean_abs_delta, pch = 21,
+       cex = ifelse(highlight, 1.65, 1.12),
+       bg = ifelse(highlight, "#CB4934", "#207BB5B5"),
+       col = ifelse(highlight, "#B83D28", "#176A9A"), lwd = 0.7)
+for (g in c("ARID3A", "ARID5B", "AR")) {
+  z <- tf_plot[tf_plot$tf == g, ]
+  if (!nrow(z)) next
+  text(z$logFC, z$mean_abs_delta, labels = g,
+       pos = if (g == "AR") 3 else 2, offset = 0.68,
+       font = if (g == "ARID3A") 2 else 1,
+       col = if (g == "ARID3A") "#BC422E" else "black")
+}
+text(-5.23, 0.441, bquote("Spearman" ~ rho == .(round(rho_tf, 3))),
+     adj = 0, cex = 1.12)
 ```
 
 ## Biological follow-up of ARID3A and FAT2
