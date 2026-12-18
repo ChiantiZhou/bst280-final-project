@@ -210,27 +210,11 @@ Of the 1,500 targets, 56.8% had higher predicted edge weights in luminal A tumor
 
 ## Comparing expression with predicted targeting
 
-We ranked the 1,500 targets by the signed ARID3A edge-weight difference and ran Hallmark GSEA. Fourteen sets had enough matched genes for testing. We intersected significant RNA results with the 75 targets in the top 5% of absolute edge differences and compared each TF's signed RNA fold change with its average absolute edge difference.
+After examining gene expression and regulatory networks separately, we wanted to determine whether network analysis could provide additional biological information beyond differential expression alone. While differential expression analysis identifies changes in RNA abundance, PANDA estimates how predicted regulatory relationships between transcription factors and their target genes differ across subtypes.
 
-```{r integration-code, echo=FALSE, results='asis'}
-show_code("compare_network.R")
-```
+To explore this question, we compared each TF’s signed RNA log₂ fold change with its mean absolute edge-weight difference across 1,500 target genes. We used Spearman correlation to assess the relationship between these two measures without assuming a linear relationship.
 
-```{r network-gsea}
-compare <- read_result("hallmark_comparison.csv")
-shared <- subset(compare, padj_RNA < .05 & padj_network < .05)
-knitr::kable(data.frame(
-  Pathway = sub("HALLMARK_", "", shared$pathway),
-  `RNA NES` = round(shared$NES_RNA, 2), `PANDA NES` = round(shared$NES_network, 2),
-  `RNA FDR` = format(shared$padj_RNA, digits = 3, scientific = TRUE),
-  `PANDA FDR` = format(shared$padj_network, digits = 3, scientific = TRUE),
-  check.names = FALSE
-), caption = "Hallmark pathways significant in both analyses.")
-```
-
-Three pathways passed network FDR < 5%. The early and late estrogen response sets passed in both analyses, with opposite enrichment directions. Early estrogen response shared 12 leading-edge genes, including *PGR*, *GREB1*, and *CA12*. Late estrogen response shared nine. Their RNA expression favored luminal A, while the predicted ARID3A edge differences for these sets favored basal-like. The two NES columns summarize different ranks and different gene universes. The contrast in signs compares directions within each analysis.
-
-Among the 75 large-change targets, 71 (94.7%) passed RNA FDR < 5%. Across the whole network panel, 1,351 of 1,500 (90.1%) passed the same threshold. The high background rate makes substantial overlap expected. Among 20 TFs with expression statistics, the association between signed log₂ fold change and mean absolute network shift was weak (Spearman ρ = −0.075). ARID3A had the largest network score, with approximately 23% lower model-estimated RNA expression in basal-like tumors (log₂ fold change −0.375).
+Among the 20 TFs with available expression statistics, we observed a weak correlation (Spearman ρ = −0.075). ARID3A showed the largest network change despite a relatively modest decrease in RNA expression of approximately 23% in basal-like tumors (log₂FC = −0.375). In comparison, AR showed a 97% decrease in RNA expression but ranked 23rd among the 25 TFs in network changes. This suggests that focusing on RNA expression alone may cause us to overlook transcription factors with substantial regulatory changes.
 
 ```{r tf-vs-network, echo=FALSE, fig.width=10, fig.height=7.5, dpi=300, fig.retina=1, dev='png', dev.args=list(pointsize=14), fig.cap="Each point represents one transcription factor with both RNA and network results. Red highlights ARID3A. The vertical line marks equal RNA expression in the two subtypes."}
 # Draw directly from the saved results so the default knit uses the slide figure.
@@ -265,7 +249,25 @@ for (g in c("ARID3A", "ARID5B", "AR")) {
 text(-5.23, 0.441, bquote("Spearman" ~ rho == .(round(rho_tf, 3))),
      adj = 0, cex = 1.12)
 ```
+Given ARID3A’s consistently high ranking across balanced sampling analyses, we next investigated which biological pathways were associated with its predicted regulatory changes. We used GSEA to determine whether genes involved in similar biological processes tended to show consistent differences between the two subtypes.
 
+For expression-based GSEA, genes were ranked by their signed moderated t-statistics. For network-based GSEA, we ranked the 1,500 ARID3A targets by their signed edge-weight differences. Retaining the direction of these differences allowed us to identify which subtype showed higher predicted targeting within each pathway.
+
+```{r integration-code, echo=FALSE, results='asis'}
+show_code("compare_network.R")
+```
+
+```{r network-gsea}
+compare <- read_result("hallmark_comparison.csv")
+shared <- subset(compare, padj_RNA < .05 & padj_network < .05)
+knitr::kable(data.frame(
+  Pathway = sub("HALLMARK_", "", shared$pathway),
+  `RNA NES` = round(shared$NES_RNA, 2), `PANDA NES` = round(shared$NES_network, 2),
+  `RNA FDR` = format(shared$padj_RNA, digits = 3, scientific = TRUE),
+  `PANDA FDR` = format(shared$padj_network, digits = 3, scientific = TRUE),
+  check.names = FALSE
+), caption = "Hallmark pathways significant in both analyses.")
+```
 ## Biological follow-up of ARID3A and FAT2
 
 We asked whether experimental data supported binding of ARID3A to the promoter of one of its predicted targets. We selected ARID3A, an AT-rich DNA-binding protein [8], because it consistently ranked among the top two TFs across balanced subsamples.
