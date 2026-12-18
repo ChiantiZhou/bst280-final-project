@@ -36,9 +36,11 @@ rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript
 
 # Introduction
 
-Molecular subtypes describe broad patterns of breast tumor gene expression. Luminal A and basal-like tumors have distinct expression profiles in TCGA, but tumor-to-tumor variation remains within those labels [1]. Because PAM50 classification uses a defined gene panel [2], we asked whether differences remained visible after excluding the 50 classifier genes.
+Breast cancer is a heterogeneous disease with distinct molecular subtypes. Luminal A tumors are generally characterized by estrogen receptor signaling and lower proliferative activity, while the basal-like tumors tend to show higher proliferative activity and more aggressive clinical behavior [1]. Because PAM50 classifies breast cancer subtypes based on the expression of 50 genes [2], we examined whether subtype-associated expression differences remained after excluding these classifier genes.
 
-Our research questions were how closely unsupervised expression groups agree with PAM50 labels, which genes and pathways distinguish the groups, and whether predicted transcription factor targeting provides a different view from RNA abundance. We followed up on one transcription factor and one model-predicted target with public binding data.
+While differential expression analysis can identify genes and biological pathways that differ between subtypes, it does not directly capture differences in transcriptional regulation. Transcription factors (TFs) with similar RNA expression levels may have different regulatory targeting patterns. Thus, we analyzed gene regulatory network, which can provide a complementary approach to investigate molecular differences between breast cancer subtypes [6].
+
+We aim to answer three main research questions using the TCGA-BRCA dataset: (1) how luminal A and basal-like tumors differ in their gene expression profiles and biological pathways, (2) which TFs exhibit different predicted regulatory targeting patterns between the two subtypes, and (3) whether regulatory network analysis provides complementary biological information beyond differential expression analysis.Finally, we selected one TF and a predicted target gene to explore their regulatory relationship using NCBI Gene and ChIP-seq data.
 
 # Methods and analysis outputs
 
